@@ -4,6 +4,46 @@ Newest first. `takwerx update` brings an installed Mac to the newest release; th
 icon mentions a new release within a day of it, and so do `takwerx up` and
 `takwerx status` in a terminal.
 
+## 0.2.16 — 2026-11-30
+
+- **takwerx never moves you back to an older version.** `takwerx update` and the install line
+  now refuse a version that is older than the one you already have, and they refuse an answer
+  from GitHub that is not a version number (a hotel or airport sign-in page, for example).
+  When they refuse, nothing changes. To go back on purpose:
+  `TAKWERX_ALLOW_DOWNGRADE=1 takwerx update`. From this release takwerx refuses to go back to
+  an older version. Copies of 0.2.15 and older still update to whatever the newest release is.
+- **An update keeps newer tools and a newer Android.** A newer emulator, Lima or adb that you
+  put in place stays. An Android device on a newer image is left alone, or takwerx stops with a
+  clear message and changes nothing.
+- **Android is no longer stopped under a running update, and old Android images are replaced.**
+  When an update has to replace the emulator, Lima or adb, takwerx first stops Android cleanly
+  and starts it again afterwards. On a Mac that runs Android in the VM, an Android made from an
+  older image is replaced once; your data stays. An update cut off half way leaves no big
+  temporary folders behind.
+- **The Market plugin step works when GitHub limits your address, and the plugin file is
+  checked.** If GitHub's API says "rate limit", takwerx reads the release page instead. The
+  plugin is installed only if it matches the checksum GitHub lists for it.
+- **An Intel Mac is no longer given the Apple-silicon emulator.**
+- **Updating from an older takwerx works on every computer.** The new version record is
+  made on first run, so an update from 0.2.15 or older (which have no record yet) finishes,
+  restarts Android if needed and opens ATAK as before.
+- **An update never asks for the ATAK file in the middle of the update.** If Android was slow
+  to switch off and takwerx had to stop it, the update now waits until it has really stopped
+  before it goes on (Mac). Before, a file picker could open and hold the update.
+- **On Linux, closing the terminal no longer shuts Android down.** Android now runs on its
+  own, so the terminal you started it from can close.
+- **A new install no longer prints a "No such file or directory" line** before it goes on.
+
+**How to get it**
+
+- **Already installed:** open Terminal on a Mac, or PowerShell on Windows, and run
+  `takwerx update`. If Android is running, it restarts by itself (about a minute) and ATAK
+  comes back with its data.
+- **New install on a Mac or Linux** (Terminal):
+  `curl -fsSL https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.sh | bash`
+- **New install on Windows** (PowerShell):
+  `irm https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.ps1 | iex`
+
 ## 0.2.15 — 2026-11-25
 
 - **A new install no longer stops at Android's home screen.** When the ATAK APK was in

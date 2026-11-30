@@ -55,5 +55,59 @@ Check 'takwerx.ps1 loads dns.ps1'                  ($main -match "lib\\windows\\
 Check 'Start-Emu adds the DNS argument'            ($engine -match 'Get-EmuDnsArgs \$EmuDns \$EmuArgs') 'True'
 Check 'Invoke-EmuUp runs the repair'               ($engine -match 'if \(Repair-AndroidDns\)') 'True'
 
+# The REAL Repair-AndroidDns against a fake adb (ops #1466 on top of ops #1436): every adb call has a
+# time limit, so a call that never answers cannot hold takwerx, and the clear case still repairs.
+function Get-FunctionText([string]$file, [string]$name) {
+    $tokens = $null; $errs = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errs)
+    $f = $ast.Find({ param($n) ($n -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($n.Name -eq $name) }, $true)
+    if ($f) { return $f.Extent.Text }
+    return ''
+}
+foreach ($n in 'Quote-Arg', 'Invoke-Limited') { $t = Get-FunctionText 'lib/windows/common.ps1' $n; if ($t) { Invoke-Expression $t } }
+$t = Get-FunctionText 'lib/windows/emulator.ps1' 'Repair-AndroidDns'
+if (-not $t) { throw 'Repair-AndroidDns is not in lib/windows/emulator.ps1' }
+Invoke-Expression $t
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("takwerx-dns-test-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tmp | Out-Null
+$fake = Join-Path $tmp 'adb'
+[System.IO.File]::WriteAllText($fake, @'
+#!/bin/sh
+case "$*" in
+  *1.1.1.1*) [ "$FAKE_ADB_MODE" = hang ] && exec sleep 40; echo "1 packets transmitted, 1 received, 0% packet loss, time 0ms" ;;
+  *one.one.one.one*) echo "ping: unknown host one.one.one.one" ;;
+esac
+'@.Replace("`r`n", "`n"))
+chmod +x $fake
+$script:Adb = $fake
+$script:Serial = 'emulator-5574'
+$script:DnsIpSeconds = 1
+$script:DnsNameSeconds = 1
+$script:EmuDns = ''
+$script:EmuArgs = ''
+$script:Config = Join-Path $tmp 'config'
+$script:saved = @()
+$script:stopped = 0
+function Log([string]$m) { }
+function Warn([string]$m) { }
+function Set-Conf([string]$k, [string]$v) { $script:saved += "$k=$v" }
+function Stop-Emu { $script:stopped++ }
+function Start-Sleep { param([int]$Seconds) }
+
+$env:FAKE_ADB_MODE = 'ok'
+$script:DnsChecked = $false
+Check 'name fails, number works: repairs'          (Repair-AndroidDns) 'True'
+Check 'it saved EMU_DNS=public'                    ($script:saved -join ',') 'EMU_DNS=public'
+Check 'it stopped Android once'                    $script:stopped '1'
+
+$env:FAKE_ADB_MODE = 'hang'
+$script:DnsChecked = $false; $script:saved = @(); $script:stopped = 0; $script:EmuDns = ''
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+Check 'adb never answers: no repair'               (Repair-AndroidDns) 'False'
+Check 'adb never answers: ends in under 30 s'      ($sw.Elapsed.TotalSeconds -lt 30) 'True'
+Check 'adb never answers: nothing saved or stopped' ("$($script:saved.Count)/$($script:stopped)") '0/0'
+Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+$global:LASTEXITCODE = 0
+
 if ($fail) { Write-Host "$fail check(s) failed"; exit 1 }
 Write-Host 'all checks passed'
