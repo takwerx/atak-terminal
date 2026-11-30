@@ -17,6 +17,7 @@ name: PR checks
 #   bash .github/ci/test_downgrade_guard.sh   (install line, update, tools and the Android device never go backwards; ops #1318)
 #   bash .github/ci/test_update_edges.sh   (no raw error on a fresh install, update waits for the emulator to stop, no file picker mid-update, Linux emulator survives a closed terminal; ops #1411)
 #   pwsh -File .github/ci/test_windows_guard.ps1   (the same rules for the Windows engine; ops #1318)
+#   pwsh -File .github/ci/test_windows_dns.ps1   (public DNS added only where Android cannot look up names; ops #1466)
 #   pwsh -File .github/ci/test_windows_adb.ps1   (the Windows wait for Android has a limit per adb call; ops #1436)
 #   pwsh -File .github/ci/test_windows_stop.ps1   (Windows Stop-Emu does not wait on a frozen adb emu kill; ops #1425)
 on:
@@ -71,6 +72,9 @@ jobs:
       # Never go backwards: the Windows engine's version, tool and Android device decisions (ops #1318).
       - shell: pwsh
         run: ./.github/ci/test_windows_guard.ps1
+      # Android cannot look up names on some PCs: when public DNS is added, and when it is not (ops #1466).
+      - shell: pwsh
+        run: ./.github/ci/test_windows_dns.ps1
       # The wait for Android ends at its own limit when one adb call never answers, and a PC with no
       # graphics gets its own message (ops #1436). Runs the shipped functions against a fake adb.
       - shell: pwsh
