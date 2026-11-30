@@ -63,5 +63,9 @@ if ($IsWindows) {
 }
 
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+# Invoke-Limited leaves LASTEXITCODE at 124 (the frozen adb), and the CI step for `shell: pwsh`
+# ends with that number if it is set. Clear it, and end on our own word (lessons: ops #1436).
+$global:LASTEXITCODE = 0
 if ($fail) { Write-Host "$fail check(s) failed"; exit 1 }
 Write-Host 'all checks passed'
+exit 0
