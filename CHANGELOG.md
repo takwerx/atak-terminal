@@ -4,6 +4,31 @@ Newest first. `takwerx update` brings an installed Mac to the newest release; th
 icon mentions a new release within a day of it, and so do `takwerx up` and
 `takwerx status` in a terminal.
 
+## 0.2.17 — 2026-12-01
+
+- **A Mac keeps Android running when you close the Terminal window.** Closing the window that
+  started Android used to power Android off. Now Android runs on its own. This starts with the
+  next time Android starts, so after the update run `takwerx restart` once, or let a restart or
+  reboot do it.
+- **takwerx no longer waits for ever on a frozen Android.** `takwerx update`, `restart` and
+  `down` now give up on a frozen emulator and stop it. This takes about three minutes on a Mac,
+  Linux and Windows (before, it never ended). A later start works and your data is kept.
+- **Windows: "Waiting for Android" can no longer hang.** Each check has a time limit. A PC with no
+  graphics chip it can use (a cloud PC, for example) now gets a plain message that says so.
+- **Windows: Android gets public DNS only on a PC that needs it.** On a PC where Android can reach
+  the internet by number but cannot look up a name, takwerx now sets public DNS (1.1.1.1 and
+  8.8.8.8) once and restarts Android. Other PCs are not changed, and Mac and Linux are not changed.
+
+**How to get it**
+
+- **Already installed:** open Terminal on a Mac, or PowerShell on Windows, and run
+  `takwerx update`. On a Mac, then run `takwerx restart` once (about a minute); ATAK comes
+  back with its data.
+- **New install on a Mac or Linux** (Terminal):
+  `curl -fsSL https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.sh | bash`
+- **New install on Windows** (PowerShell):
+  `irm https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.ps1 | iex`
+
 ## 0.2.16 — 2026-11-30
 
 - **takwerx never moves you back to an older version.** `takwerx update` and the install line
