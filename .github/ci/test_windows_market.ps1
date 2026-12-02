@@ -119,6 +119,10 @@ Add-Content -Path $env:FAKE_ADB_LOG -Value ($args -join ' ')
 switch ($env:FAKE_INSTALL) {
     'other' { Write-Error 'Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package signatures do not match]'; exit 1 }
     'down'  { Write-Error 'Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected]'; exit 1 }
+    'full'  { 'Performing Streamed Install'; "adb: failed to install x.apk: Exception occurred while executing 'install':"; 'java.io.IOException: Requested internal only, but not enough space'; "`tat com.android.server.pm.PackageInstallerSession.commit(PackageInstallerSession.java:1)"; "`tat android.os.Binder.shellCommand(Binde"; exit 1 }
+    'trace' { 'Performing Streamed Install'; "adb: failed to install x.apk: Exception occurred while executing 'install':"; 'java.lang.IllegalStateException: session went away'; "`tat android.os.Binder.shellCommand(Binde"; exit 1 }
+    'storage' { 'Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]'; exit 1 }
+    'plain' { 'error: device offline'; exit 1 }
     default { 'Performing Streamed Install'; 'Success' }
 }
 '@)
@@ -236,6 +240,17 @@ foreach ($c in @(@('other', 'signed with a different key'), @('down', 'older Cur
     $e = Run { $env:FAKE_INSTALL = $c[0]; Install-MarketPlugin 'Cursorwerx' }
     CheckTrue "12. Android refuses ($($c[0])): the reason is said, not a success" (($e -like "*$($c[1])*") -and ((Out-Text) -notmatch 'Cursorwerx 0\.5 installed')) $e
 }
+
+# ops #1658: a full device printed "Android refused Comms: at android.os.Binder.shellCommand(Binde"
+foreach ($c in @(
+        @('full', 'The Android device is out of space. Free some space and run this again. Nothing was changed'),
+        @('storage', 'The Android device is out of space'),
+        @('trace', 'Android refused Cursorwerx: java.lang.IllegalStateException: session went away'),
+        @('plain', 'Android refused Cursorwerx: error: device offline'))) {
+    $e = Run { $env:FAKE_INSTALL = $c[0]; Install-MarketPlugin 'Cursorwerx' }
+    CheckTrue "12b. Android refuses ($($c[0])): plain words, never a stack frame, not a success" (($e -like "*$($c[1])*") -and ($e -notlike '*Binder*') -and ((Out-Text) -notmatch 'Cursorwerx 0\.5 installed')) $e
+}
+$env:FAKE_INSTALL = ''
 
 $e = Run { Invoke-Market @() }
 CheckTrue '13a. market with no word still installs the Market' (($e -eq '') -and ((Out-Text) -match 'STUB Install-Market')) $e

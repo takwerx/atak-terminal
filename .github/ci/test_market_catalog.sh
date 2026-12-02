@@ -28,6 +28,7 @@
 #   10. a file that does not match the catalog hash, or is signed by someone else: refused, deleted, never installed
 #   11. ATAK not past its first start: refused before any download
 #   12. Android refuses (other key, downgrade): the reason is said
+#   12b. a full device, or a Java exception: plain words, never a stack frame (ops #1658)
 #   13. `takwerx market` with no word still installs the Market; list takes no extra word; unknown words are refused
 set -uo pipefail
 
@@ -225,6 +226,10 @@ case "$args" in
       ok) echo Success ;;
       other) echo "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package signatures do not match]"; exit 1 ;;
       down) echo "Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected]"; exit 1 ;;
+      full) printf '%s\n' "Performing Streamed Install" "adb: failed to install /x.apk: Exception occurred while executing 'install':" "java.io.IOException: Requested internal only, but not enough space" "	at com.android.server.pm.PackageInstallerSession.commit(PackageInstallerSession.java:1)" "	at android.os.Binder.shellCommand(Binde"; exit 1 ;;
+      trace) printf '%s\n' "Performing Streamed Install" "adb: failed to install /x.apk: Exception occurred while executing 'install':" "java.lang.IllegalStateException: session went away" "	at com.android.server.pm.PackageInstallerSession.commit(PackageInstallerSession.java:1)" "	at android.os.Binder.shellCommand(Binde"; exit 1 ;;
+      storage) echo "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"; exit 1 ;;
+      plain) echo "error: device offline"; exit 1 ;;
     esac ;;
   *) echo ok ;;
 esac
@@ -367,6 +372,23 @@ t_android_refuses() {
   grep -q 'older Cursorwerx' <<<"$o" || { echo "wrong message: $o"; return 1; }
 }
 check "12. Android refuses (other key, downgrade): the reason is said and it is not a success" t_android_refuses
+
+# ops #1658: a full device printed "Error: Android refused Comms: <TAB>at android.os.Binder.shellCommand(Binde"
+t_android_full() {
+  local o
+  o=$(FAKE_INSTALL=full run_cmd install Cursorwerx) && { echo "a full device counted as done"; return 1; }
+  grep -q 'The Android device is out of space. Free some space and run this again. Nothing was changed' <<<"$o" || { echo "no plain out-of-space message: $o"; return 1; }
+  ! grep -q 'Binder\|	at ' <<<"$o" || { echo "a stack frame reached the user: $o"; return 1; }
+  o=$(FAKE_INSTALL=storage run_cmd install Cursorwerx) && { echo "INSUFFICIENT_STORAGE counted as done"; return 1; }
+  grep -q 'out of space' <<<"$o" || { echo "INSUFFICIENT_STORAGE: no plain message: $o"; return 1; }
+  o=$(FAKE_INSTALL=trace run_cmd install Cursorwerx) && { echo "a Java exception counted as done"; return 1; }
+  grep -q 'Android refused Cursorwerx: java.lang.IllegalStateException: session went away' <<<"$o" || { echo "the exception line is not shown: $o"; return 1; }
+  ! grep -q 'Binder' <<<"$o" || { echo "a stack frame reached the user: $o"; return 1; }
+  o=$(FAKE_INSTALL=plain run_cmd install Cursorwerx) && { echo "an adb error counted as done"; return 1; }
+  grep -q 'Android refused Cursorwerx: error: device offline' <<<"$o" || { echo "a plain last line was lost: $o"; return 1; }
+  [ "$(ls "$TAKWERX_ROOT"/cache/market-*.apk 2>/dev/null | wc -l | tr -d ' ')" = 1 ] || { echo "the cached APK is not kept"; return 1; }
+}
+check "12b. a full device (and a Java exception) is said in plain words, never as a stack frame; the cached APK stays" t_android_full
 
 t_dispatch() {
   local o
