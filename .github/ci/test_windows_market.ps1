@@ -80,7 +80,8 @@ $sha = (Get-FileHash -Algorithm SHA256 -Path $REAL).Hash.ToLowerInvariant()
 $shaF = (Get-FileHash -Algorithm SHA256 -Path $FOREIGN).Hash.ToLowerInvariant()
 $GH = 'https://github.com/takwerx'
 function Row([string]$type, [string]$pkg, [string]$label, [string]$ver, [string]$url, [string]$h, [string]$atak) {
-    return ("Android,{0},{1},{2},{3} () - [5.8.0],8005080,{4},icons/x.png,Some, text,{5},21,com.atakmap.app@{6}.CIV,1234" -f $type, $pkg, $label.Replace('@C@', ','), $ver, $url, $h, $atak)
+    # single quotes: PowerShell reads a backslash-u002c in a double-quoted string as a comma, and the catalog's text must stay as written
+    return ('Android,{0},{1},{2},{3} () - [5.8.0],8005080,{4},icons/x.png,Some\u002c text,{5},21,com.atakmap.app@{6}.CIV,1234' -f $type, $pkg, $label.Replace('@C@', '\u002c'), $ver, $url, $h, $atak)
 }
 $catLines = @('#platform (Android Windows or iOS), type (app or plugin), full package name, display/label, version ...')
 $catLines += Row 'plugin' 'com.atakmap.android.cursorwerx.plugin' 'Cursorwerx' '0.5' "$GH/cursorwerx/releases/download/v0.5/cw.apk" $sha '5.8.0'
@@ -100,7 +101,7 @@ $cat = Join-Path $tmp 'catalog.inf'
 $rows = @(Get-McRows '5.8.0' $cat)
 Check '4a. only the plugin rows that pass the checks, for exactly this ATAK' (($rows | ForEach-Object { $_.Label } | Sort-Object) -join ',') 'Cursorwerx,Foreign,Third Party,Traffic, Live'
 Check '4b. the catalog comma and the version tail are handled' (($rows | Where-Object { $_.Package -eq 'com.atakmap.android.traffic.plugin' }).Version) '0.9'
-Check '4c. another ATAK has only its own row' (@(Get-McRows '5.7.0' $cat).Count) '0'
+Check '4c. another ATAK has only its own row' (@(Get-McRows '5.7.0' $cat | ForEach-Object { $_.Label }) -join ',') 'Old'
 Check '4d. an ATAK with no rows has none' (@(Get-McRows '5.9.0' $cat).Count) '0'
 CheckTrue '5a. package checks' ((Test-McPackage 'com.atakmap.android.traffic.plugin') -and (Test-McPackage 'com.sartak.plugin') -and -not (Test-McPackage 'com.atakmap.app.civ') -and -not (Test-McPackage 'com.atakmap.app') -and -not (Test-McPackage 'bad name') -and -not (Test-McPackage '../x'))
 CheckTrue '5b. link checks' ((Test-McUrl "$GH/traffic/releases/download/v0.9/ATAK-Plugin-Traffic-0.9--5.8.0-civ-release.apk") -and (Test-McUrl 'https://github.com/RyanR3/SARTAK/releases/download/v2.4/x.apk') -and -not (Test-McUrl 'http://github.com/a/b/releases/download/v1/x.apk') -and -not (Test-McUrl 'https://evil.example/a/b/releases/download/v1/x.apk') -and -not (Test-McUrl 'https://github.com.evil.example/a/b/releases/download/v1/x.apk') -and -not (Test-McUrl "$GH/x/releases/download/../../x.apk") -and -not (Test-McUrl "$GH/x/releases/download/v1/x.apk?x=1"))
@@ -116,8 +117,8 @@ $fakeAdb = Join-Path $tmp 'fake-adb.ps1'
 [System.IO.File]::WriteAllText($fakeAdb, @'
 Add-Content -Path $env:FAKE_ADB_LOG -Value ($args -join ' ')
 switch ($env:FAKE_INSTALL) {
-    'other' { [Console]::Error.WriteLine('Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package signatures do not match]'); exit 1 }
-    'down'  { [Console]::Error.WriteLine('Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected]'); exit 1 }
+    'other' { Write-Error 'Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package signatures do not match]'; exit 1 }
+    'down'  { Write-Error 'Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Downgrade detected]'; exit 1 }
     default { 'Performing Streamed Install'; 'Success' }
 }
 '@)

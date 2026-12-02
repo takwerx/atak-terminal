@@ -61,7 +61,7 @@ function Get-McRows([string]$ver, [string]$file) {
         $f = $line.Split(',')
         if ($f.Count -lt 12) { continue }
         if ($f[0] -ine 'Android' -or $f[1] -ine 'plugin' -or $f[11] -cne $api) { continue }
-        $label = $f[3].Replace(',', ',')
+        $label = $f[3].Replace('\u002c', ',')
         $sha = $f[9].ToLowerInvariant()
         if (-not $label -or -not (Test-McPackage $f[2]) -or -not (Test-McUrl $f[6]) -or $sha -cnotmatch '^[0-9a-f]{64}$') { continue }
         $size = ''
