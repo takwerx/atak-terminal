@@ -24,6 +24,8 @@ esac
 . "$TAKWERX_APP/lib/vm.sh"
 . "$TAKWERX_APP/lib/android.sh"
 . "$TAKWERX_APP/lib/emulator.sh"
+# shellcheck source=lib/market-catalog.sh
+. "$TAKWERX_APP/lib/market-catalog.sh"
 
 usage() {
   cat <<USAGE
@@ -40,6 +42,8 @@ takwerx $TAKWERX_VERSION: ATAK on your desktop
   takwerx apk [FILE]          install or replace ATAK (defaults to the newest in ~/Downloads)
   takwerx plugin FILE         install a plugin APK
   takwerx market              install the TAKWERX Market plugin matching your ATAK
+  takwerx market list         the Market's plugins for your ATAK
+  takwerx market install NAME install one of them (checked first), e.g. takwerx market install atmosphere
   takwerx app                 rebuild the app icon in Applications (name, icon, launcher)
   takwerx datapackage FILE    import a data package zip
   takwerx enroll LINK|PICTURE enrol ATAK from a tak:// link or a TAK Portal QR picture
@@ -381,7 +385,143 @@ cmd_plugin() {
   android_up; plugin_install "$1"
   if [ "$(runtime)" = emulator ]; then emu_plugins_enable; fi
 }
-cmd_market()      { android_up; market_install; }
+
+# ---- Market catalog: list and install (ops #1582, atak-terminal #49). The checks are in
+# lib/market-catalog.sh; this is the part that talks to Android. ----
+
+# market_catalog_rows VER: the catalog's installable plugin rows for ATAK VER (label|package|
+# version|url|sha256|size). A row whose package, link or hash is not acceptable is left out, so
+# `list` shows what `install` can do. Returns 1 when the catalog has no list for this ATAK and
+# 3 when it did not answer.
+market_catalog_rows() {
+  local ver=$1 tmp rc=0 line label pkg pver url sha size
+  tmp=$(mktemp "${TMPDIR:-/tmp}/takwerx-catalog.XXXXXX")
+  mc_catalog_fetch "$ver" "$tmp" || rc=$?
+  if [ "$rc" != 0 ]; then rm -f "$tmp"; return "$rc"; fi
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    IFS='|' read -r label pkg pver url sha size <<<"$line"
+    [ -n "$label" ] && mc_pkg_ok "$pkg" && mc_url_ok "$url" && [[ $sha =~ ^[0-9a-fA-F]{64}$ ]] || continue
+    printf '%s|%s|%s|%s|%s|%s\n' "$label" "$pkg" "$pver" "$url" "$(printf '%s' "$sha" | tr '[:upper:]' '[:lower:]')" "$size"
+  done < <(mc_rows "$ver" "$tmp")
+  rm -f "$tmp"
+}
+
+# market_rows_or_die VER: the rows, or a plain message and exit.
+market_rows_or_die() {
+  local ver=$1 rows rc=0
+  rows=$(market_catalog_rows "$ver") || rc=$?
+  case "$rc" in
+    0) ;;
+    1) die "The Market has no plugin list for ATAK $ver, so nothing can be installed from here" ;;
+    *) die "Could not reach the Market catalog. Check your internet and run the command again" ;;
+  esac
+  [ -n "$rows" ] || die "The Market lists no plugins for ATAK $ver"
+  printf '%s\n' "$rows"
+}
+
+market_atak_ver() {
+  local ver
+  ver=$(atak_version | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || true)
+  [ -n "$ver" ] || die "ATAK is not installed yet. Install it first: takwerx apk"
+  printf '%s\n' "$ver"
+}
+
+market_list() {
+  local ver rows installed label pkg pver url sha size cur mark
+  ver=$(market_atak_ver)
+  rows=$(market_rows_or_die "$ver")
+  installed=$(adb_sh pm list packages 2>/dev/null || true)
+  printf 'Market plugins for ATAK %s (install one with: takwerx market install NAME)\n\n' "$ver"
+  while IFS='|' read -r label pkg pver url sha size; do
+    mark=''
+    if printf '%s\n' "$installed" | grep -qxF "package:$pkg"; then
+      # </dev/null: adb shell reads stdin, and here that is the list, so it ate every row after the first
+      cur=$(adb_sh dumpsys package "$pkg" 2>/dev/null </dev/null | sed -nE 's/^ *versionName=(.*)$/\1/p' | head -n1)
+      mark="installed ${cur%% *}"
+    fi
+    printf '  %-28s %-9s %s%s\n' "$label" "$pver" "$pkg" "${mark:+   [$mark]}"
+  done < <(printf '%s\n' "$rows" | sort -f)
+}
+
+# 0 ATAK has finished its first start, 1 it has not, 2 cannot tell (ATAK's settings are private
+# and need adb root, which this Android may not give). A plugin installed before ATAK's first
+# start is never registered and ATAK skips it (market_register_after_first_run), so 1 stops here.
+atak_first_run_state() {
+  local prefs=/data/data/$ATAK_PACKAGE/shared_prefs/${ATAK_PACKAGE}_preferences.xml out
+  "$ADB" -s "$ADB_ENDPOINT" root >/dev/null 2>&1 || true
+  with_timeout 30 "$ADB" -s "$ADB_ENDPOINT" wait-for-device >/dev/null 2>&1 || true
+  out=$(adb_sh "grep -c 'name=\"AgreedToEULA\" value=\"true\"' $prefs 2>&1" 2>/dev/null || true)
+  case "$out" in
+    *"No such file"*) return 1 ;;
+    *"ermission denied"*) return 2 ;;
+  esac
+  case "$(printf '%s' "$out" | tail -n1 | tr -d '[:space:]')" in
+    0) return 1 ;;
+    [1-9]*) return 0 ;;
+  esac
+  return 2
+}
+
+market_plugin_install() {
+  local name=$1 ver rows hits count label pkg pver url sha size installed cur cmp apk why out rc=0 irc=0
+  ver=$(market_atak_ver)
+  rows=$(market_rows_or_die "$ver")
+  hits=$(mc_match "$rows" "$name")
+  [ -n "$hits" ] || die "No plugin called '$name' in the Market for ATAK $ver. See the names with: takwerx market list"
+  count=$(printf '%s\n' "$hits" | wc -l | tr -d ' ')
+  if [ "$count" != 1 ]; then
+    warn "More than one plugin matches '$name':"
+    printf '%s\n' "$hits" | while IFS='|' read -r label pkg _; do printf '       %s (%s)\n' "$label" "$pkg" >&2; done
+    die "Use the package name, for example: takwerx market install $(printf '%s\n' "$hits" | head -n1 | cut -d'|' -f2)"
+  fi
+  IFS='|' read -r label pkg pver url sha size <<<"$hits"
+  step "$label $pver for ATAK $ver"
+  installed=$(adb_sh pm list packages 2>/dev/null || true)
+  if printf '%s\n' "$installed" | grep -qxF "package:$pkg"; then
+    cur=$(adb_sh dumpsys package "$pkg" 2>/dev/null | sed -nE 's/^ *versionName=(.*)$/\1/p' | head -n1)
+    if cmp=$(mc_ver_cmp "$pver" "$cur"); then
+      case "$cmp" in
+        same)  ok "$label $pver is already installed"; return 0 ;;
+        older) ok "$label ${cur%% *} is installed, newer than the Market's $pver; left as it is"; return 0 ;;
+      esac
+      say "$label ${cur%% *} is installed; updating it to $pver"
+    else
+      warn "$label is installed, but its version ('$cur') cannot be compared with the Market's ($pver), so it was left as it is"
+      return 0
+    fi
+  fi
+  rc=0; atak_first_run_state || rc=$?
+  if [ "$rc" = 1 ]; then
+    die "ATAK has not finished its first start. Open ATAK, accept its first questions, then run this again. Nothing was installed"
+  fi
+  apk="$TAKWERX_CACHE/market-$sha.apk"
+  download "$url" "$apk" "$sha" "the Market catalog lists"
+  if ! why=$(mc_apk_signed_by_tak "$apk"); then
+    rm -f "$apk"
+    die "Refused $label: $why. The file is deleted and nothing was installed"
+  fi
+  ok "Signed by the TAK Product Center, and the file is the one the catalog lists"
+  out=$("$ADB" -s "$ADB_ENDPOINT" install -r -g --pkg "$pkg" "$apk" 2>&1) || irc=$?
+  if [ "$irc" != 0 ] || ! printf '%s' "$out" | grep -q Success; then
+    case "$out" in
+      *UPDATE_INCOMPATIBLE*|*SIGNATURES_DO_NOT_MATCH*) die "Android will not replace the $label that is installed: it was signed with a different key. Remove it in ATAK's plugin manager first, then run this again" ;;
+      *VERSION_DOWNGRADE*) die "Android will not go back to an older $label. Nothing was changed" ;;
+    esac
+    die "Android refused $label: $(printf '%s' "$out" | tail -n1)"
+  fi
+  ok "$label $pver installed"
+  if [ "$(runtime)" = emulator ]; then emu_plugins_enable; else say "If ATAK does not offer to load it, open Plugin Manager inside ATAK"; fi
+}
+
+cmd_market() {
+  case "${1:-}" in
+    "") android_up; market_install ;;
+    list) [ $# -eq 1 ] || die "Usage: takwerx market list"; android_up; market_list ;;
+    install) [ $# -eq 2 ] && [ -n "$2" ] || die "Usage: takwerx market install NAME"; android_up; market_plugin_install "$2" ;;
+    *) die "Usage: takwerx market [list | install NAME]" ;;
+  esac
+}
 cmd_app()         { app_build; }
 # After ATAK lands, the app (and so the running emulator, which is the same app) takes its art.
 icons_refresh()   { app_build; }
@@ -639,7 +779,7 @@ main() {
     doctor)      cmd_doctor ;;
     apk)         cmd_apk "$@" ;;
     plugin)      cmd_plugin "$@" ;;
-    market)      cmd_market ;;
+    market)      cmd_market "$@" ;;
     app)         cmd_app ;;
     datapackage) cmd_datapackage "$@" ;;
     enroll)      cmd_enroll "$@" ;;

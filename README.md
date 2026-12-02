@@ -153,6 +153,10 @@ takwerx status              what is running
 takwerx apk [FILE]          install or replace ATAK (newest in ~/Downloads, else a file picker)
 takwerx plugin FILE.apk     install a plugin (or drag the APK onto the window)
 takwerx market              install the TAKWERX Market plugin for your ATAK version
+takwerx market list         the Market's plugins for your ATAK version
+takwerx market install NAME install one of them from the terminal, for example
+                            `takwerx market install atmosphere`. It checks the plugin is signed by
+                            the TAK Product Center first, and updates it if an older one is installed
 takwerx datapackage FILE    import a data package zip
 takwerx app                 rebuild the app icon in Applications
 
