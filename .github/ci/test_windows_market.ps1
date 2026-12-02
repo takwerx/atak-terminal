@@ -11,11 +11,13 @@ $ErrorActionPreference = 'Stop'
 Set-Location (git rev-parse --show-toplevel)
 $fail = 0
 $script:Out = New-Object System.Collections.ArrayList
+# The test prints through [Console] because Write-Host is replaced below, to capture what the product prints.
+function Show([string]$line) { [Console]::Out.WriteLine($line) }
 function Check([string]$name, $got, $want) {
-    if ("$got" -ceq "$want") { Write-Host "ok   $name" } else { Write-Host "::error::FAIL $name : got '$got', want '$want'"; $script:fail++ }
+    if ("$got" -ceq "$want") { Show "ok   $name" } else { Show "::error::FAIL $name : got '$got', want '$want'"; $script:fail++ }
 }
 function CheckTrue([string]$name, [bool]$cond, [string]$detail = '') {
-    if ($cond) { Write-Host "ok   $name" } else { Write-Host "::error::FAIL $name $detail"; $script:fail++ }
+    if ($cond) { Show "ok   $name" } else { Show "::error::FAIL $name $detail"; $script:fail++ }
 }
 
 $REAL = (Resolve-Path '.github/ci/fixtures/cursorwerx-0.5--5.8.0-civ-release.apk').Path
@@ -244,5 +246,5 @@ foreach ($bad in @(@('list', 'extra'), @('install'), @('install', 'a', 'b'), @('
 }
 
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-if ($fail) { Write-Host "::error::$fail check(s) failed"; exit 1 }
-Write-Host 'all checks passed'
+if ($fail) { Show "::error::$fail check(s) failed"; exit 1 }
+Show 'all checks passed'

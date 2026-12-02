@@ -429,8 +429,9 @@ market_atak_ver() {
 
 market_list() {
   local ver rows installed label pkg pver url sha size cur mark
-  ver=$(market_atak_ver)
-  rows=$(market_rows_or_die "$ver")
+  # || exit 1: die inside $( ) ends only that subshell, and set -e is off in some callers
+  ver=$(market_atak_ver) || exit 1
+  rows=$(market_rows_or_die "$ver") || exit 1
   installed=$(adb_sh pm list packages 2>/dev/null || true)
   printf 'Market plugins for ATAK %s (install one with: takwerx market install NAME)\n\n' "$ver"
   while IFS='|' read -r label pkg pver url sha size; do
@@ -465,8 +466,8 @@ atak_first_run_state() {
 
 market_plugin_install() {
   local name=$1 ver rows hits count label pkg pver url sha size installed cur cmp apk why out rc=0 irc=0
-  ver=$(market_atak_ver)
-  rows=$(market_rows_or_die "$ver")
+  ver=$(market_atak_ver) || exit 1
+  rows=$(market_rows_or_die "$ver") || exit 1
   hits=$(mc_match "$rows" "$name")
   [ -n "$hits" ] || die "No plugin called '$name' in the Market for ATAK $ver. See the names with: takwerx market list"
   count=$(printf '%s\n' "$hits" | wc -l | tr -d ' ')
