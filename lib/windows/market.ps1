@@ -243,6 +243,20 @@ function Get-AtakFirstRunState {
     return 2
 }
 
+# Get-McInstallFailure LABEL OUT: one plain sentence for what adb printed when Android refused the
+# plugin (twin of mc_install_failure). A full device, adb's own "Failure [REASON]" line, the Java
+# exception line, then the last line that is not a stack frame; never a stack frame.
+function Get-McInstallFailure([string]$label, [string]$out) {
+    if ($out -match 'not enough space|INSUFFICIENT_STORAGE|No space left|ENOSPC') {
+        return 'The Android device is out of space. Free some space and run this again. Nothing was changed'
+    }
+    $lines = @(($out -split "`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $pick = @($lines | Where-Object { $_ -match '^Failure \[' }) + @($lines | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_.$]*(Exception|Error)([^A-Za-z0-9_]|$)' }) + @($lines | Where-Object { $_ -notmatch '^at ' } | Select-Object -Last 1)
+    $line = [string]($pick | Select-Object -First 1)
+    if ($line.Length -gt 200) { $line = $line.Substring(0, 200) }
+    return "Android refused ${label}: $line"
+}
+
 function Install-MarketPlugin([string]$name) {
     $ver = Get-McAtakVersion
     $rows = @(Get-McRowsOrDie $ver)
@@ -282,7 +296,7 @@ function Install-MarketPlugin([string]$name) {
     if ($out -notmatch 'Success') {
         if ($out -match 'UPDATE_INCOMPATIBLE|SIGNATURES_DO_NOT_MATCH') { Die "Android will not replace the $($r.Label) that is installed: it was signed with a different key. Remove it in ATAK's plugin manager first, then run this again" }
         if ($out -match 'VERSION_DOWNGRADE') { Die "Android will not go back to an older $($r.Label). Nothing was changed" }
-        Die "Android refused $($r.Label): $((($out -split "`n") | Select-Object -Last 1).Trim())"
+        Die (Get-McInstallFailure $r.Label $out)
     }
     Ok "$($r.Label) $($r.Version) installed"
     Enable-Plugins

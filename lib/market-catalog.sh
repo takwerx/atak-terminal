@@ -112,6 +112,26 @@ mc_ver_cmp() {
   }'
 }
 
+# mc_install_failure LABEL OUTPUT: one plain sentence for what `adb install` printed when Android
+# refused the plugin. It never shows a Java stack frame (ops #1658: a full device printed
+# "at android.os.Binder.shellCommand(Binde"). In order: a full device, adb's own `Failure [REASON]`
+# line, the Java exception line ("java.io.IOException: ..."), then the last line that is not a
+# stack frame.
+mc_install_failure() {
+  local label=$1 out line
+  out=$(printf '%s\n' "$2" | tr -d '\r')
+  case "$out" in
+    *"not enough space"*|*INSUFFICIENT_STORAGE*|*"No space left"*|*ENOSPC*)
+      printf 'The Android device is out of space. Free some space and run this again. Nothing was changed'
+      return 0 ;;
+  esac
+  line=$(printf '%s\n' "$out" | grep -m1 -E '^[[:space:]]*Failure \[' || true)
+  [ -n "$line" ] || line=$(printf '%s\n' "$out" | grep -m1 -E '^[[:space:]]*[A-Za-z_][A-Za-z0-9_.$]*(Exception|Error)([^A-Za-z0-9_]|$)' || true)
+  [ -n "$line" ] || line=$(printf '%s\n' "$out" | grep -v -E '^[[:space:]]*$|^[[:space:]]*at ' | tail -n1)
+  line=$(printf '%s' "$line" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | cut -c1-200)
+  printf 'Android refused %s: %s' "$label" "$line"
+}
+
 # mc_b64_sha256: the SHA-256 of stdin as base64, the way a jar manifest writes it.
 mc_b64_sha256() { openssl dgst -sha256 -binary | base64 | tr -d '\n'; }
 

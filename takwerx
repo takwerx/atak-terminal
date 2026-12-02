@@ -509,7 +509,7 @@ market_plugin_install() {
       *UPDATE_INCOMPATIBLE*|*SIGNATURES_DO_NOT_MATCH*) die "Android will not replace the $label that is installed: it was signed with a different key. Remove it in ATAK's plugin manager first, then run this again" ;;
       *VERSION_DOWNGRADE*) die "Android will not go back to an older $label. Nothing was changed" ;;
     esac
-    die "Android refused $label: $(printf '%s' "$out" | tail -n1)"
+    die "$(mc_install_failure "$label" "$out")"
   fi
   ok "$label $pver installed"
   if [ "$(runtime)" = emulator ]; then emu_plugins_enable; else say "If ATAK does not offer to load it, open Plugin Manager inside ATAK"; fi
