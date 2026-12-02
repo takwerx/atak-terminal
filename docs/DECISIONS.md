@@ -2,6 +2,31 @@
 
 Dated notes on what was decided and why, so nobody re-derives them. Newest first.
 
+## 2026-12-01: `takwerx market list` and `takwerx market install NAME` (ops #1582, atak-terminal #49)
+
+Asked for by a contributor (Chicago-Offline), who wrote a prototype; AJ approved it, with "I just
+don't want this to break anything". The prototype's two gaps shaped the build:
+
+- **The prototype checked the catalog hash but not who signed the plugin.** A hash only proves
+  the file is the one the catalog lists; a bad catalog row would pass it. The Market plugin pins
+  the TAK Product Center's two plugin-release certificates, so this does too. Users have no Java
+  or Android build tools, so the check reads the APK's v1 (jar) signature with `openssl` and
+  `unzip` (`mc_apk_signed_by_tak`, `lib/market-catalog.sh`) and with .NET on Windows
+  (`Test-McApkSigned`). It verifies the signature file, the pinned certificate, the manifest
+  digest and every file's digest, and refuses a file in the zip that the manifest does not list.
+  Android's own v2/v3 check and the catalog hash sit on top. Assumed, not proven: Android reads the
+  zip the way `unzip` does.
+- **A plugin installed before ATAK's first start is never registered**, so the command refuses
+  (nothing downloaded) until ATAK has been opened once, instead of installing a plugin that will
+  not load. When ATAK's settings cannot be read it goes on.
+- **`market update` and `market update all` are not built.** `market install NAME` on an installed
+  plugin updates it when the catalog's version is newer, and leaves a same or newer one alone.
+- **Any `GitHub releases/download` link is accepted** (not only takwerx's), because the catalog
+  lists third-party plugins on their authors' accounts. Package and link are checked either way;
+  ATAK's own package is never installed through this path.
+- `takwerx market` with no word is unchanged. A word that is not `list` or `install NAME` is an
+  error (before, any extra word was ignored).
+
 ## 2026-11-17, later: Command+V types the Mac clipboard; the emulator's clipboard sharing is not used
 
 The emulator's own clipboard sharing (`set.clipboardSharing = 1`) worked on the Studio every

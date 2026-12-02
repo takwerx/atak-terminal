@@ -13,6 +13,7 @@ $argv = @($args | Where-Object { $_ -ne '--from-app' })
 . (Join-Path $App 'lib\windows\common.ps1')
 . (Join-Path $App 'lib\windows\host.ps1')
 . (Join-Path $App 'lib\windows\android.ps1')
+. (Join-Path $App 'lib\windows\market.ps1')
 . (Join-Path $App 'lib\windows\gpu.ps1')
 . (Join-Path $App 'lib\windows\dns.ps1')
 . (Join-Path $App 'lib\windows\emulator.ps1')
@@ -31,6 +32,8 @@ takwerx $TakwerxVersion`: ATAK on your PC
   takwerx apk [FILE]          install or replace ATAK (defaults to the newest in Downloads)
   takwerx plugin FILE         install a plugin APK and switch it on
   takwerx market              install the TAKWERX Market plugin matching your ATAK
+  takwerx market list         the Market's plugins for your ATAK
+  takwerx market install NAME install one of them (checked first), e.g. takwerx market install atmosphere
   takwerx app                 rebuild the Start Menu and desktop shortcuts and the icon
   takwerx datapackage FILE    import a data package zip
   takwerx display PRESET      screen (fit this PC's screen) | tablet | desktop | phone | ultra | WIDTHxHEIGHT@DPI
@@ -243,7 +246,7 @@ function Invoke-Main([string[]]$a) {
             Say "Run 'takwerx up' to open it."
         }
         'plugin'  { if ($rest.Count -lt 1) { Die 'Usage: takwerx plugin FILE.apk' }; Invoke-AndroidUp; Install-Plugin $rest[0]; Enable-Plugins }
-        'market'  { Invoke-AndroidUp; Install-Market }
+        'market'  { Invoke-Market $rest }
         'app'     { Build-App }
         'datapackage' { if ($rest.Count -lt 1) { Die 'Usage: takwerx datapackage FILE.zip' }; Invoke-AndroidUp; Install-DataPackage $rest[0] }
         'display' {

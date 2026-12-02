@@ -50,6 +50,33 @@ it, and updating the hash together with the version.
   latest release that matches the ATAK version at run time, so it is not pinned
   (`api.github.com/repos/takwerx/takwerx-market/releases/latest`). Plugins installed through the
   Market arrive with `shouldLoad=false` until ATAK is told to load them (DECISIONS 2026-09-27 afternoon).
+- **The Market catalog** (what `market list` and `market install` read) is
+  `https://mapdepot.takwerx.org/depot/VERSION.CIV/product.inf`, the same file the Market plugin
+  reads. One row per line, 13 comma-separated fields (a comma inside text is written `\u002c`):
+  platform, type, package, label, version, revision, APK URL, icon, description, APK SHA-256,
+  Android level, ATAK it is built for (`com.atakmap.app@5.8.0.CIV`), size. Only `Android,plugin`
+  rows whose field 12 is exactly the installed ATAK are used. The catalog also lists third-party
+  plugins hosted on their authors' own GitHub accounts, and an `app` row for ATAK itself, which this
+  command never installs. ✅ read 2026-12-01 for 5.6.0, 5.7.0 and 5.8.0 (33 to 34 plugin rows each; 5.9.0 answers
+  404, which is "no list for this ATAK").
+- **A TAK-built plugin carries a v1 (jar) signature we can read without Java.** `META-INF/X.SF`,
+  `X.EC` (or `.RSA`) and `MANIFEST.MF`, plus the v2 and v3 blocks (the `.SF` says
+  `X-Android-APK-Signed: 2, 3`). `openssl smime -verify -inform DER -content X.SF -noverify`
+  checks the block, `openssl pkcs7 -print_certs` gives the certificate, and the pinned SHA-256
+  of it is the Market plugin's `TAK_PLUGIN_CERTS`: `33cdcb13...` (Trusted Plugin Release) and
+  `f24a3805...` (Untrusted Plugin Release). ✅ 2026-12-01: all 100 plugin APKs in the 5.6.0, 5.7.0
+  and 5.8.0 catalogs verify (every one carries the Untrusted Plugin Release key), with LibreSSL
+  3.3.6 (macOS) and OpenSSL 4.1 (Homebrew). Names that differ only in capitals (`res/vb.xml` and
+  `res/VB.xml`) occur in real plugins, so the duplicate check is case-sensitive. ❓ The Windows twin
+  reads the same files with .NET's `SignedCms`; its first real-PowerShell-5.1 run is the CI job
+  `market-windows` (ops #1582).
+- **`adb install -r -g --pkg PACKAGE`** makes Android refuse an APK whose package is not PACKAGE, and
+  refuses a replacement signed with a different key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) or an
+  older `versionCode` (`INSTALL_FAILED_VERSION_DOWNGRADE`). ✅ 2026-12-01 on the tak-official
+  emulator (Android 15, ATAK 5.8.0.8): Cursorwerx 0.5 installed, loaded ("signature verified",
+  "Loaded ... Cursorwerx") and updated from 0.4; a dev-signed Atmosphere on the dev emulator refused
+  the TAK-signed one. A TAK-built plugin does not load on the SDK's dev ATAK
+  (`NoClassDefFoundError gov/tak/api/plugin/a`), only on official ATAK.
 - **GitHub's API gives 60 calls an hour per address with no token** (docs.github.com, REST API rate
   limits). Behind a shared address (office, hotspot, VPN) the answer is HTTP 403 with
   "API rate limit exceeded". The github.com pages are not under that limit, so `market_asset_url`

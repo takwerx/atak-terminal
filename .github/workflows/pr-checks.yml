@@ -14,6 +14,8 @@ name: PR checks
 #   bash .github/ci/test_lima_pin.sh      (Lima is 2.3.0 or newer and its pins match the release; ops #825)
 #   bash .github/ci/test_init_runtime.sh  (init --runtime redroid looks for Android on the redroid endpoint; ops #861)
 #   bash .github/ci/test_market_lookup.sh (the Market plugin is found when GitHub's API is rate-limited; ops #1274)
+#   bash .github/ci/test_market_catalog.sh (market list and market install NAME: the TAK signing check, the catalog checks; ops #1582)
+#   pwsh -File .github/ci/test_windows_market.ps1   (the same for the Windows engine; CI also runs it on Windows PowerShell 5.1; ops #1582)
 #   bash .github/ci/test_downgrade_guard.sh   (install line, update, tools and the Android device never go backwards; ops #1318)
 #   bash .github/ci/test_update_edges.sh   (no raw error on a fresh install, update waits for the emulator to stop, no file picker mid-update, Linux emulator survives a closed terminal; ops #1411)
 #   pwsh -File .github/ci/test_windows_guard.ps1   (the same rules for the Windows engine; ops #1318)
@@ -166,6 +168,36 @@ jobs:
           persist-credentials: false
       - run: bash .github/ci/test_market_lookup.sh
 
+  # `takwerx market list` and `takwerx market install NAME` (ops #1582, atak-terminal #49): the catalog checks and the TAK
+  # signing check, against a real TAK-signed plugin and tampered or foreign-signed copies. Ubuntu has OpenSSL 3; the Mac
+  # runner has the LibreSSL and bash 3.2 that users' Macs have, which is what the signing check must work on.
+  market-catalog:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: /bin/bash .github/ci/test_market_catalog.sh
+
+  # The same for the Windows engine, on the Windows PowerShell 5.1 users have and on PowerShell 7: .NET's SignedCms must
+  # verify the TAK plugin's ECDSA signature on both (ops #1582).
+  market-windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: ./.github/ci/test_windows_market.ps1
+      - shell: pwsh
+        run: ./.github/ci/test_windows_market.ps1
+
   # takwerx never moves to an older takwerx, tool or Android image (ops #1318, same trap as the Authentik redis crash
   # loop, ops #1306): the install line and `takwerx update` against a fake GitHub, tool pins, the Android device, release.sh.
   downgrade-guard:
@@ -233,7 +265,7 @@ jobs:
   # One stable name to require in branch protection. A failed or cancelled job fails it.
   checks-ok:
     if: always()
-    needs: [static, powershell, linux-host, release-hygiene, release-gate, release-assets-test, lima-pin, init-runtime, market-lookup, downgrade-guard, android-image, update-safety, workflow-pins, push-checks, update-edges]
+    needs: [static, powershell, linux-host, release-hygiene, release-gate, release-assets-test, lima-pin, init-runtime, market-lookup, market-catalog, market-windows, downgrade-guard, android-image, update-safety, workflow-pins, push-checks, update-edges]
     runs-on: ubuntu-24.04
     steps:
       - env:
