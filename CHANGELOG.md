@@ -4,6 +4,27 @@ Newest first. `takwerx update` brings an installed Mac to the newest release; th
 icon mentions a new release within a day of it, and so do `takwerx up` and
 `takwerx status` in a terminal.
 
+## 0.2.18 — 2026-12-03
+
+- **Install Market plugins from the terminal.** `takwerx market list` shows the Market's plugins
+  for your ATAK and which ones are installed. `takwerx market install NAME` installs one (use the
+  name shown in the list, capitals and spaces do not matter), or updates it if the Market has a
+  newer version. Before anything is installed, takwerx checks that the plugin is signed by the TAK
+  Product Center and is the file the Market lists; if not, it refuses and installs nothing. If
+  Android is out of space, it says so in plain words and changes nothing. It works on Mac, Linux
+  and Windows. ATAK must have been started once and its first questions answered. Plain
+  `takwerx market` works as before (it installs the TAKWERX Market plugin). Any other word after
+  `takwerx market` is now an error.
+
+**How to get it**
+
+- **Already installed:** open Terminal on a Mac or Linux, or PowerShell on Windows, and run
+  `takwerx update`. Android and ATAK keep running.
+- **New install on a Mac or Linux** (Terminal):
+  `curl -fsSL https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.sh | bash`
+- **New install on Windows** (PowerShell):
+  `irm https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.ps1 | iex`
+
 ## 0.2.17 — 2026-12-01
 
 - **A Mac keeps Android running when you close the Terminal window.** Closing the window that
