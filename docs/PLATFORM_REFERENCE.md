@@ -27,9 +27,9 @@ it, and updating the hash together with the version.
 | Platform-tools (Linux adb) | 37.0.1 | `dl.google.com/android/repository/platform-tools_r37.0.1-linux.zip` | ✅ verified 2026-11-06 on the same box (adb served the emulator and installed the APK); SHA-256 of a file whose SHA-1 matched Google's repository XML |
 | Android SDK licence | accepted once by the user | https://developer.android.com/studio/terms | 🔗 2026-10-31 |
 | MoltenVK | 1.4.2 | https://github.com/KhronosGroup/MoltenVK/releases | 🔗 2026-10-31. ✅ 1.4.2 ran a 10-minute stress clean; the emulator's bundled 1.4.0 cannot build ANGLE's pipelines (DECISIONS 2026-09-26 night) |
-| Lima | 2.2.1 | https://github.com/lima-vm/lima/releases (its `SHA256SUMS` asset) | 🔗 2026-10-31. ✅ VM built from the template and Android 14 booted, 2026-10-19 (DECISIONS 2026-10-19) |
+| Lima | 2.3.1 | https://github.com/lima-vm/lima/releases (its `SHA256SUMS` asset) | 🔗 2026-12-14 (release notes of 2.3.1 read: no advisory; pins equal the release's `SHA256SUMS`, checked by `test_lima_pin.sh`). ✅ VM built from the template and Android 14 booted, 2026-10-19 (DECISIONS 2026-10-19) |
 | socket_vmnet | 1.2.2 | https://github.com/lima-vm/socket_vmnet/releases | 🔗 2026-10-31. Unpacked into `/` as root, so the SHA-256 check matters most here |
-| scrcpy | 5.0.1 | https://github.com/Genymobile/scrcpy/releases (`SHA256SUMS.txt`) | 🔗 2026-10-31. ✅ hardware decoding, about a quarter of the earlier CPU, 2026-10-20 (DECISIONS 2026-10-20 scrcpy) |
+| scrcpy | 5.1 | https://github.com/Genymobile/scrcpy/releases (`SHA256SUMS.txt`) | 🔗 2026-12-14 (release notes of 5.1 read: window size is in physical pixels, takwerx passes no window size; pins equal `SHA256SUMS.txt`, checked by `test_lima_pin.sh`). ✅ hardware decoding (5.0.1), about a quarter of the earlier CPU, 2026-10-20 (DECISIONS 2026-10-20 scrcpy) |
 | redroid image | `14.0.0_64only-240527@sha256:0a61...` | https://hub.docker.com/r/redroid/redroid | ✅ pulled by digest in a Lima 2.2.1 VM and booted, 2026-10-19 (DECISIONS 2026-10-19). A wrong digest is refused with "manifest unknown" |
 | Ubuntu guest image (redroid runtime) | whatever Lima's `_images/ubuntu-24.04` template names | https://cloud-images.ubuntu.com | ❓ not pinned by us; falls back to an undated image without a digest if the dated one cannot be fetched (DECISIONS 2026-10-19) |
 
