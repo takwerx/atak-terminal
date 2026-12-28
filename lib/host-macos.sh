@@ -15,10 +15,22 @@ if [ -w /Applications ]; then APP_DIR="/Applications/$APP_NAME.app"; else APP_DI
 app_label() { printf '%s.app' "$APP_NAME"; }
 app_home()  { dirname "$APP_DIR"; }
 
+# Lima's limactl and its VM driver are built for macOS 26 (checked with `vtool -show-build`,
+# ops #2824), and Lima 2.3.2 and scrcpy 5.2 were tested on macOS 26 on Apple silicon only.
+# Older Macs are not refused above 13: this prints one plain line and the caller goes on.
+MACOS_TESTED_MAJOR=26
+macos_tested_note() { # macos_tested_note VERSION
+  local major=${1%%.*}
+  if [ "$major" -lt "$MACOS_TESTED_MAJOR" ]; then
+    warn "macOS $1: takwerx is tested on macOS $MACOS_TESTED_MAJOR (Apple silicon) only. Older Macs are untested, and the Lima tool is built for macOS $MACOS_TESTED_MAJOR. Going on."
+  fi
+}
+
 host_check() {
   local ver major
   ver=$(sw_vers -productVersion); major=${ver%%.*}
   if [ "$major" -lt 13 ]; then die "macOS 13 or newer is required (this Mac runs $ver)"; fi
+  macos_tested_note "$ver"
   # Downloaded as a ZIP from GitHub in a browser, every file carries the quarantine flag and
   # macOS refuses to run the maclocation helper. The curl one-liner never sets the flag; a
   # browser download does. Cleared here, on takwerx's own files only.
@@ -307,7 +319,7 @@ app_remove() { app_dock_remove; rm -rf "$APP_DIR"; }
 
 host_doctor() {
   local ver; ver=$(sw_vers -productVersion)
-  if [ "${ver%%.*}" -ge 13 ]; then ok "macOS $ver, $HOST_ARCH"; else warn "macOS $ver is too old; 13 or newer is required"; fi
+  if [ "${ver%%.*}" -ge 13 ]; then ok "macOS $ver, $HOST_ARCH"; macos_tested_note "$ver"; else warn "macOS $ver is too old; 13 or newer is required"; fi
   if [ -x "$LIMACTL" ]; then ok "Lima $(tool_version "$LIMA_DIR")"; else warn "Lima not installed (takwerx init)"; fi
   if [ -x "$SCRCPY_BIN" ]; then ok "scrcpy $(tool_version "$SCRCPY_DIR")"; else warn "scrcpy not installed (takwerx init)"; fi
   if bridged_ready; then ok "Bridged networking installed (socket_vmnet on $(config_get BRIDGE_INTERFACE '?'))"; else warn "Bridged networking not installed; Android is behind NAT (takwerx network bridged)"; fi

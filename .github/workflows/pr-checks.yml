@@ -12,6 +12,7 @@ name: PR checks
 #   bash .github/ci/test_release_assets.sh   (self-test of release_assets.sh; ops #1021. The live check of the newest
 #                                         release runs daily in release-assets-watch.yml, not here)
 #   bash .github/ci/test_lima_pin.sh      (Lima is 2.3.0 or newer and its pins match the release; ops #825)
+#   bash .github/ci/test_macos_note.sh    (a Mac older than macOS 26 gets one plain "tested on macOS 26" line and goes on; ops #2824)
 #   bash .github/ci/test_init_runtime.sh  (init --runtime redroid looks for Android on the redroid endpoint; ops #861)
 #   bash .github/ci/test_market_lookup.sh (the Market plugin is found when GitHub's API is rate-limited; ops #1274)
 #   bash .github/ci/test_market_catalog.sh (market list and market install NAME: the TAK signing check, the catalog checks; ops #1582)
@@ -148,6 +149,16 @@ jobs:
           persist-credentials: false
       - run: bash .github/ci/test_lima_pin.sh
 
+  # A Mac older than macOS 26 gets one plain "tested on macOS 26 only" line from the installer and the install goes on (ops #2824).
+  macos-note:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: bash .github/ci/test_macos_note.sh
+
   # `takwerx init --runtime redroid` must look for Android where redroid is, even when the saved runtime was the emulator (ops #861).
   init-runtime:
     runs-on: ubuntu-24.04
@@ -268,7 +279,7 @@ jobs:
   # One stable name to require in branch protection. A failed or cancelled job fails it.
   checks-ok:
     if: always()
-    needs: [static, powershell, linux-host, release-hygiene, release-gate, release-assets-test, lima-pin, init-runtime, market-lookup, market-catalog, market-windows, downgrade-guard, android-image, update-safety, workflow-pins, push-checks, update-edges]
+    needs: [static, powershell, linux-host, release-hygiene, release-gate, release-assets-test, lima-pin, macos-note, init-runtime, market-lookup, market-catalog, market-windows, downgrade-guard, android-image, update-safety, workflow-pins, push-checks, update-edges]
     runs-on: ubuntu-24.04
     steps:
       - env:
