@@ -4,6 +4,31 @@ Newest first. `takwerx update` brings an installed Mac to the newest release; th
 icon mentions a new release within a day of it, and so do `takwerx up` and
 `takwerx status` in a terminal.
 
+## 0.2.19 — 2026-12-28
+
+- **Newer helper tools on the Mac.** takwerx now installs Lima 2.3.2 and scrcpy 5.2 on a Mac
+  (before: Lima 2.3.0 and scrcpy 5.0.1). Lima runs the Android machine. scrcpy shows the
+  Android screen and takes your mouse and keyboard. takwerx checks both downloads before it
+  uses them. The commands you type do not change.
+- **On a Mac, the update restarts Android once.** The update replaces the helper tools, so
+  takwerx stops Android first and starts it again after. ATAK closes and opens again.
+  Your ATAK settings and data stay. This is true for both Mac runtimes (the Google emulator,
+  the default on Apple silicon, and the Android machine in a Lima VM).
+- **Windows and Linux: no change.** This release changes nothing there. `takwerx update`
+  installs 0.2.19 and keeps what you have.
+- **Going back to 0.2.18.** If you go back on purpose, the older takwerx runs with the newer
+  helper tools. They keep working.
+
+**How to get it**
+
+- **Already installed:** open Terminal on a Mac or Linux, or PowerShell on Windows, and run
+  `takwerx update`. On a Mac, Android and ATAK restart once. On Windows and Linux they keep
+  running.
+- **New install on a Mac or Linux** (Terminal):
+  `curl -fsSL https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.sh | bash`
+- **New install on Windows** (PowerShell):
+  `irm https://raw.githubusercontent.com/takwerx/atak-terminal/main/install.ps1 | iex`
+
 ## 0.2.18 — 2026-12-03
 
 - **Install Market plugins from the terminal.** `takwerx market list` shows the Market's plugins
