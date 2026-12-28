@@ -54,7 +54,8 @@ reason if the computer falls short.
 
 **Mac**
 
-- Apple Silicon (M1 or newer) and macOS 13 or newer.
+- Apple Silicon (M1 or newer). Tested on macOS 26 only. macOS 13 to 15 is untested (the Lima
+  tool is built for macOS 26): on those the installer says so and goes on. macOS 12 and older stop.
 - 16 GB of memory is comfortable; 8 GB is untested.
 - Intel Macs use a different, slower path (see Runtimes) and are untested in this beta.
 
