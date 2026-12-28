@@ -16,6 +16,8 @@ icon mentions a new release within a day of it, and so do `takwerx up` and
   the default on Apple silicon, and the Android machine in a Lima VM).
 - **Windows and Linux: no change.** This release changes nothing there. `takwerx update`
   installs 0.2.19 and keeps what you have.
+- **Intel Macs stay an untested beta.** The new Lima and scrcpy files for Intel download, pass
+  the check and start. No person has run a full install on an Intel Mac yet.
 - **Going back to 0.2.18.** If you go back on purpose, the older takwerx runs with the newer
   helper tools. They keep working.
 
