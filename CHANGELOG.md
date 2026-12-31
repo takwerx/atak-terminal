@@ -4,7 +4,7 @@ Newest first. `takwerx update` brings an installed Mac to the newest release; th
 icon mentions a new release within a day of it, and so do `takwerx up` and
 `takwerx status` in a terminal.
 
-## 0.2.19 — 2026-12-28
+## 0.2.19 — 2026-12-31
 
 - **Newer helper tools on the Mac.** takwerx now installs Lima 2.3.2 and scrcpy 5.2 on a Mac
   (before: Lima 2.3.0 and scrcpy 5.0.1). Lima runs the Android machine. scrcpy shows the
